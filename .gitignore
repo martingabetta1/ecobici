@@ -1,0 +1,19 @@
+# Entorno
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Datos: se regeneran ejecutando el pipeline (consigna, sección 6)
+data/raw/*
+data/bronze/*
+data/silver/*
+data/gold/*
+!data/gold/reportes/
+data/gold/reportes/*
+!data/gold/reportes/*.csv
+!data/**/.gitkeep
+
+# Contenedor original entregado por la cátedra
+DatosEcobici.zip
+Consigna ecobici.pdf

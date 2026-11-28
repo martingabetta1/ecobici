@@ -17,3 +17,6 @@ data/gold/reportes/*
 # Contenedor original entregado por la cátedra
 DatosEcobici.zip
 Consigna ecobici.pdf
+
+# ZIP de entrega (se genera aparte)
+entrega/

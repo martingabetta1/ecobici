@@ -121,6 +121,31 @@ Posible explicación:
 
 Consecuencia: el reporte 3 (duración por rango etario y género) se calcula solo con los viajes cuyo usuario está en `dim_usuario`, unos 3,6 M de 10,3 M.
 
+## Reportes (Tarea 5)
+
+Generados en `data/gold/reportes/` por `src/reportes.py`. Del 1 al 4 salen solo de gold; el 5 es la excepción indicada en el enunciado (bronze / silver / cuarentena).
+
+| Reporte | Filas | Fuente |
+|---|---|---|
+| `viajes_por_mes.csv` | 35 | `fact_viajes` ⋈ `dim_fecha` |
+| `top10_estaciones_por_anio.csv` | 30 | `fact_viajes` ⋈ `dim_fecha` ⋈ `dim_estacion` (estación de origen) |
+| `duracion_por_rango_y_genero.csv` | 20 | `fact_viajes` ⋈ `dim_usuario` (inner join: 3.642.433 viajes) |
+| `viajes_circulares.csv` | 3 | `fact_viajes` ⋈ `dim_fecha` |
+| `calidad_por_anio.csv` | 3 | bronze, `silver/viajes`, `silver/viajes_cuarentena` |
+
+Controles: `viajes_por_mes` y `viajes_circulares` suman el total de `fact_viajes`; en `calidad_por_anio`, bronze = silver + cuarentena y silver = `fact_viajes`.
+
+### ¿Cambian las 10 estaciones más usadas de un año a otro?
+
+Sí, bastante:
+- Solo **PACIFICO, CONGRESO y PLAZA ITALIA** están en el top 10 de los tres años. PACIFICO es la única que está entre las tres primeras en todos.
+- **2016** es un sistema chico (96 estaciones) y el top lo forman estaciones céntricas y de Palermo/Recoleta: PARQUE LAS HERAS, RETIRO, PACIFICO, CONGRESO.
+- **2019 y 2024** los encabeza **CONSTITUCION**, que no figuraba en 2016. Comparten 5 estaciones: CONSTITUCION, PACIFICO, PLAZA ITALIA, CONGRESO y RETIRO II.
+- En 2024 entran al top estaciones que no estaban en los rankings anteriores: PLAZA DE LA SHOA (3ª), JULIETA LANTERI, BARRANCAS DE BELGRANO y HOSPITAL DE CLINICAS. FACULTAD DE DERECHO (5ª) ya era top 10 en 2016 con el id 1, pero en 2024 tiene otro id (202).
+- **Volumen:** la estación líder de 2019 (86.798 viajes) casi duplica a la de 2024 (38.213). Coincide con la caída del total de viajes: 6,2 M en 2019 contra 3,6 M en 2024.
+
+> Atención al leer 2016: los puestos 7 y 8 aparecen como `ERRONEA` y `KP1808000368`. Son los ids 1 y 10, que en 2016 se llamaban `FACULTAD DE DERECHO` y `PUERTO MADERO - UCA`. Como `dim_estacion` guarda el nombre del año más reciente (regla del enunciado) y esos ids se reasignaron en 2019, el reporte muestra el nombre nuevo (ver decisión 24).
+
 ## Decisiones no indicadas en el enunciado
 
 | # | Decisión | Justificación |
@@ -147,3 +172,7 @@ Consecuencia: el reporte 3 (duración por rango etario y género) se calcula sol
 | 20 | En `dim_estacion`, si en el año más reciente una estación tuviera más de un nombre, se elige el más frecuente (contando orígenes y destinos). | El enunciado no define el desempate. En los datos actuales no ocurre: cada id tiene un único nombre por año. |
 | 21 | `fecha_key` y `hora_inicio` salen de `fecha_hora_inicio`; `duracion_min = round(duracion_seg / 60, 1)`; `es_circular = id_estacion_origen == id_estacion_destino`. | Lo indica el enunciado. Se usa el id (no el nombre) para que un cambio de nombre no afecte. |
 | 22 | Las claves de `dim_fecha`, `dim_estacion` y `dim_usuario` se validan como únicas y no nulas antes de guardar gold. | Garantiza que los joins de los reportes no dupliquen viajes. |
+| 23 | En los reportes, el año es el de la fecha de inicio del viaje (`dim_fecha.anio`). | Así lo permite el modelo estrella, sin volver a silver. Se verificó que coincide en el 100 % de los casos con el año del archivo (`anio_fuente`). |
+| 24 | En `top10_estaciones_por_anio`, a igual cantidad de viajes desempata el id de estación más bajo. El nombre sale de `dim_estacion`, o sea, el nombre más reciente. | El desempate hace que el ranking sea estable entre ejecuciones. El nombre respeta la regla del enunciado para `dim_estacion`, con la limitación descripta arriba para los ids reasignados entre 2016 y 2019. |
+| 25 | `duracion_por_rango_y_genero` usa un inner join con `dim_usuario`: entran solo los viajes con usuario identificado (3.642.433 de 10.266.320). | Sin usuario no hay rango etario ni género que asignar. Los viajes de 2016 no tienen usuario y los huérfanos de 2019/2024 no tienen datos (ver "Viajes con `id_usuario` que no existe en `dim_usuario`"). Agregarlos como DESCONOCIDO mezclaría "usuario sin dato de edad" con "usuario inexistente". |
+| 26 | Redondeos: `duracion_promedio_min` y `porcentaje_circulares` a 1 decimal; `porcentaje_cuarentena` a 2 decimales. | Siguen el formato de los ejemplos del enunciado (21.4; 8.0; 0.34). |

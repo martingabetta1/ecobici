@@ -65,7 +65,7 @@ Tabla completa en `DECISIONES.md`. Diferencias principales que condicionan silve
 - `fact_viajes`: `fecha_key`, `hora_inicio`, `duracion_min` (1 decimal), `es_circular`.
 - Verificar: filas fact == silver; integridad referencial fecha/estación; contar `id_usuario` huérfanos y anotarlos.
 
-## Tarea 5 — Reportes (`src/reportes.py`, solo desde gold)
+## Tarea 5 — Reportes (`src/reportes.py`, solo desde gold) ✅
 1. `viajes_por_mes.csv` — fact ⋈ dim_fecha, group by anio, mes.
 2. `top10_estaciones_por_anio.csv` — fact ⋈ dim_estacion (origen), rank por año.
 3. `duracion_por_rango_y_genero.csv` — fact ⋈ dim_usuario (inner; 2016 no aporta por no tener usuario).

@@ -96,6 +96,31 @@ Resultado: 2016 F 15.474 / M 18.776; 2019 F 24.285 / M 41.107 / OTRO 17.351 / DE
 
 Usuarios: 2016 39.481 → 34.250 + 5.231 en cuarentena (DUPLICADO, ver decisión 14); 2019 y 2024 sin rechazos. Edades anuladas por fuera de rango o `NA`: 2019 811, 2024 94.
 
+## Resultado de gold
+
+| Tabla | Filas | Detalle |
+|---|---|---|
+| `dim_fecha` | 3.288 | Calendario continuo 2016-01-01 → 2024-12-31 |
+| `dim_estacion` | 532 | 96 presentes en 2016, 412 en 2019, 395 en 2024; 67 aparecen en los tres años |
+| `dim_usuario` | 314.927 | 16-25: 106.906 · 26-35: 104.019 · 36-50: 73.608 · 51+: 29.489 · DESCONOCIDO: 905 |
+| `fact_viajes` | 10.266.320 | = filas de `silver/viajes` (503.252 + 6.207.851 + 3.555.217) |
+
+Verificaciones: todo `fecha_key` de `fact_viajes` existe en `dim_fecha` y todo id de estación (origen y destino) existe en `dim_estacion`.
+
+### Viajes con `id_usuario` que no existe en `dim_usuario`
+
+| Año | Viajes con `id_usuario` | Sin match en `dim_usuario` | % | Usuarios distintos sin match |
+|---|---|---|---|---|
+| 2016 | 0 (el archivo no trae usuario) | — | — | — |
+| 2019 | 6.207.851 | 4.410.500 | 71,0 % | 328.513 |
+| 2024 | 3.555.217 | 1.710.135 | 48,1 % | 97.704 |
+
+Posible explicación:
+- **2024:** el 100 % de los huérfanos tiene un id menor al primer id del archivo de usuarios 2024 (1.083.538). Son usuarios dados de alta antes de 2024, en años cuyos archivos de usuarios no forman parte del ejercicio (2020–2023). El espacio de ids es el mismo: 692.483 viajes de 2024 los hacen usuarios del archivo 2019.
+- **2019:** todos los huérfanos caen *dentro* del rango de ids del archivo 2019 (42 → 628.357). Pero ese archivo tiene solo 83.600 usuarios para un rango de 628.316 ids posibles, es decir, un 13 %. El archivo publicado de usuarios 2019 está incompleto. Una hipótesis consistente con la decisión 14 (el sistema reinició la numeración en febrero de 2019) es que los usuarios migrados del sistema anterior recibieron ids nuevos pero no figuran como altas de 2019.
+
+Consecuencia: el reporte 3 (duración por rango etario y género) se calcula solo con los viajes cuyo usuario está en `dim_usuario`, unos 3,6 M de 10,3 M.
+
 ## Decisiones no indicadas en el enunciado
 
 | # | Decisión | Justificación |
@@ -117,3 +142,8 @@ Usuarios: 2016 39.481 → 34.250 + 5.231 en cuarentena (DUPLICADO, ver decisión
 | 15 | Silver de usuarios: una `fecha_alta` que no se pueda interpretar no es motivo de rechazo (queda `NaT`). | El enunciado no lo pide como regla. En los datos actuales no hay ningún caso. |
 | 16 | Los viajes con `duracion_seg = 0` (34.239, casi todos de 2024) se consideran válidos. | No violan ninguna regla del enunciado (fin igual a inicio no es fin anterior a inicio). Probablemente sean retiros cancelados; se dejan para que el análisis decida. |
 | 17 | Silver se guarda como `data/silver/<tabla>/data.parquet`, un archivo por tabla con todos los años juntos; se escribe a un temporal y se reemplaza. | Mismo criterio de idempotencia que bronze. No se particiona por año para no alterar el tipo de `anio_fuente` al leer. |
+| 18 | `dim_fecha` cubre de forma continua desde el primer hasta el último día de inicio de un viaje (2016-01-01 → 2024-12-31), incluidos 2017–2018 y los días sin viajes. | Una dimensión de fecha es un calendario: incluir todos los días permite detectar huecos (días sin viajes) y no depende de qué datos haya. |
+| 19 | `dia_semana` sale de un diccionario propio (`lunes` … `domingo`, con tildes) y no de `strftime("%A")`. | `strftime` depende del idioma configurado en la máquina; así el resultado es siempre el mismo. |
+| 20 | En `dim_estacion`, si en el año más reciente una estación tuviera más de un nombre, se elige el más frecuente (contando orígenes y destinos). | El enunciado no define el desempate. En los datos actuales no ocurre: cada id tiene un único nombre por año. |
+| 21 | `fecha_key` y `hora_inicio` salen de `fecha_hora_inicio`; `duracion_min = round(duracion_seg / 60, 1)`; `es_circular = id_estacion_origen == id_estacion_destino`. | Lo indica el enunciado. Se usa el id (no el nombre) para que un cambio de nombre no afecte. |
+| 22 | Las claves de `dim_fecha`, `dim_estacion` y `dim_usuario` se validan como únicas y no nulas antes de guardar gold. | Garantiza que los joins de los reportes no dupliquen viajes. |

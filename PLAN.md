@@ -58,7 +58,7 @@ Tabla completa en `DECISIONES.md`. Diferencias principales que condicionan silve
 6. `validar_esquema(df, esquema)` antes de guardar. Guardar `silver/viajes`, `silver/viajes_cuarentena` (con `motivo`), `silver/usuarios`.
 7. Verificar: conciliación bronze = silver + cuarentena por año; `id_viaje` único.
 
-## Tarea 4 — Gold (`src/gold.py`)
+## Tarea 4 — Gold (`src/gold.py`) ✅
 - `dim_fecha`: calendario continuo min→max de `fecha_hora_inicio`; `fecha_key` AAAAMMDD, día de la semana en español (diccionario propio, no depender del locale), `es_fin_de_semana`.
 - `dim_estacion`: unión origen+destino; nombre del año más reciente; `primer_anio`/`ultimo_anio`.
 - `dim_usuario`: + `rango_etario` (16-25, 26-35, 36-50, 51+, DESCONOCIDO) y `anio_alta`.

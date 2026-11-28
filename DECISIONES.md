@@ -46,11 +46,55 @@ Relevado con `pd.read_csv(..., dtype=str, nrows=1000)` para estructura y una pas
 
 ## Mapeo de columnas (silver)
 
-_Se completa en la Tarea 3._
+Definido en `MAPEO_VIAJES` y `MAPEO_USUARIOS` (`src/silver.py`). Las columnas que no figuran se descartan (coordenadas, direcciones, `modelo_bicicleta`, género del viaje, `periodo`, `Unnamed: 0`).
+
+### Viajes
+
+| Canónica | 2016 | 2019 | 2024 | Tratamiento |
+|---|---|---|---|---|
+| `id_viaje` | — (no existe) | `Id_recorrido` | `id_recorrido` | 2019: se quita el sufijo `BAEcobici`. 2016: se genera `2016-<nº de fila de bronze>` |
+| `fecha_hora_inicio` | `fecha_origen_recorrido` | `fecha_origen_recorrido` | `fecha_origen_recorrido` | `%Y-%m-%d %H:%M:%S` en los tres años |
+| `fecha_hora_fin` | `fecha_destino_recorrido` | `fecha_destino_recorrido` | `fecha_destino_recorrido` | ídem |
+| `duracion_seg` | — (se calcula) | `duracion_recorrido` | `duracion_recorrido` | 2019: se quitan las comas de miles. 2016: `fin - inicio` en segundos |
+| `id_estacion_origen` | `id_estacion_origen` | `id_estacion_origen` | `id_estacion_origen` | 2019: se quita `BAEcobici`; a `Int64` |
+| `nombre_estacion_origen` | `nombre_estacion_origen` | `nombre_estacion_origen` | `nombre_estacion_origen` | Sin prefijo `NNN - `, sin tildes, mayúsculas, espacios normalizados |
+| `id_estacion_destino` | `id_estacion_destino` | `id_estacion_destino` | `id_estacion_destino` | ídem origen |
+| `nombre_estacion_destino` | `nombre_estacion_destino` | `nombre_estacion_destino` | `nombre_estacion_destino` | ídem origen |
+| `id_usuario` | — (nulo) | `id_usuario` | `id_usuario` | 2019: se quita `BAEcobici`. 2024: se quita el `.0` |
+| `anio_fuente` | — | — | — | Año del archivo |
+
+### Usuarios
+
+| Canónica | 2016 | 2019 | 2024 | Tratamiento |
+|---|---|---|---|---|
+| `id_usuario` | `id_usuario` | `ID_usuario` | `id_usuario` | Texto, sin espacios |
+| `genero` | `genero_usuario` | `genero_usuario` | `genero_usuario` | Ver mapeo de género |
+| `edad` | `edad_usuario` | `edad_usuario` | `edad_usuario` | `Int64`; `NA` y valores < 16 o > 90 → nulo |
+| `fecha_alta` | `fecha_alta` + `hora_alta` | `fecha_alta` + `hora_alta` | `fecha_alta` + `hora_alta` | Se concatenan. 2016: `%d-%m-%y %I:%M:%S %p`; 2019/2024: `%Y-%m-%d %H:%M:%S` |
+| `anio_fuente` | — | — | — | Año del archivo |
 
 ## Mapeo de valores de género
 
-_Se completa en la Tarea 3._
+Valores observados con `value_counts()`: 2016 `M`, `F`; 2019 `MALE`, `FEMALE`, `OTHER`, nulo; 2024 `MALE`, `FEMALE`, `OTHER`. Se compara después de `strip()` + `upper()`. Se agregaron variantes en español por robustez.
+
+| Valor original | Silver |
+|---|---|
+| `F`, `FEMALE`, `FEMENINO`, `MUJER` | `F` |
+| `M`, `MALE`, `MASCULINO`, `HOMBRE` | `M` |
+| `OTHER`, `OTRO`, `X` | `OTRO` |
+| nulo, vacío o cualquier otro valor | `DESCONOCIDO` |
+
+Resultado: 2016 F 15.474 / M 18.776; 2019 F 24.285 / M 41.107 / OTRO 17.351 / DESCONOCIDO 857; 2024 F 79.310 / M 88.655 / OTRO 29.112.
+
+## Resultado de silver
+
+| Año | Bronze | Silver | Cuarentena | Motivos |
+|---|---|---|---|---|
+| 2016 | 596.807 | 503.252 | 93.555 | FECHA_INVALIDA 93.555 |
+| 2019 | 6.217.004 | 6.207.851 | 9.153 | DURACION_MAYOR_24H 7.393 · ESTACION_NULA 1.760 |
+| 2024 | 3.559.284 | 3.555.217 | 4.067 | FECHA_INVALIDA 3.379 · DURACION_MAYOR_24H 687 · DUPLICADO 1 |
+
+Usuarios: 2016 39.481 → 34.250 + 5.231 en cuarentena (DUPLICADO, ver decisión 14); 2019 y 2024 sin rechazos. Edades anuladas por fuera de rango o `NA`: 2019 811, 2024 94.
 
 ## Decisiones no indicadas en el enunciado
 
@@ -63,3 +107,13 @@ _Se completa en la Tarea 3._
 | 5 | Cada Parquet se escribe primero como `data.parquet.tmp` y después se reemplaza el definitivo con `os.replace`. | Idempotencia: una re-ejecución siempre pisa el archivo anterior; y si el proceso se corta no queda un Parquet a medio escribir. |
 | 6 | `_archivo_origen` guarda el nombre del archivo de `data/raw/` (el ZIP, no el CSV interno); `_fecha_ingesta` es una sola marca por archivo y por ejecución. | Sigue el ejemplo del enunciado e identifica el archivo descargado. El CSV interno de cada ZIP queda documentado en la tabla de la Tarea 1. |
 | 7 | La verificación de bronze corta el pipeline si las columnas no son las originales + 3 metadatos o si las filas escritas difieren de las leídas; si difieren de las relevadas en la Tarea 1 solo emite un warning. | Lo primero es un error del pipeline; lo segundo puede ser un archivo nuevo publicado por la fuente, que no debería impedir la ejecución. |
+| 8 | En 2016 `duracion_seg` se calcula como `fecha_hora_fin - fecha_hora_inicio`; se ignora `duracion_recorrido`. | El enunciado lo pide cuando la duración viene en otra unidad (2016 la trae como timedelta de texto). Además, la duración informada **no coincide** con las fechas: solo el 0,1 % difiere en 1 s o menos; la diferencia mediana es −195 s y llega a ±10.000 s. En 2019 y 2024 coincide exactamente con las fechas, por eso ahí se usa la columna original. |
+| 9 | Los 93.555 viajes de 2016 sin `fecha_destino_recorrido` van a cuarentena (`FECHA_INVALIDA`) y no se reconstruye el fin como inicio + duración. | Se aplica la regla del enunciado. Reconstruir el fin requeriría confiar en la duración informada, que según la decisión 8 no es consistente con las fechas. |
+| 10 | En 2016, `id_viaje` se genera como `"2016-<n>"`, con `n` el número de fila (base 1) en bronze. | El archivo no trae id. Bronze conserva el orden del original, así que el id es siempre el mismo (idempotente). El prefijo evita choques: los ids de 2019 van de 10 a 6,8 M y los de 2024 de 20,2 M a 24,5 M, sin superposición. |
+| 11 | Los ids de estación son la clave entre años; el prefijo numérico del nombre (`308 - SAN MARTIN II`) se descarta. | El prefijo coincide con el id solo en el 38 % de 2019 y el 31 % de 2024. Con el id: de los 278 ids presentes en 2019 y 2024, 273 tienen el mismo nombre normalizado. Algunos ids cambian de estación entre 2016 y 2019 (p. ej. 10: `PUERTO MADERO - UCA` → `KP1808000368`); según el enunciado, gold se queda con el nombre del año más reciente. |
+| 12 | La normalización de nombres de estación además quita las tildes. | 2016 escribe `Pacífico`, `Plaza San Martín`; 2019 `PACIFICO`, `PLAZA SAN MARTIN`. Sin quitar tildes, la misma estación quedaría con dos nombres. |
+| 13 | La regla `DUPLICADO` se evalúa solo entre las filas que pasaron las reglas 1 a 4; ante un duplicado se conserva la primera aparición (orden 2016 → 2019 → 2024 y orden de fila). | Si la primera copia de un id fuera inválida (por ejemplo, sin fecha), la otra copia, que es válida, igual llega a silver. En los datos actuales hay un solo caso (2024, id 22425357, dos filas idénticas). |
+| 14 | Usuarios: se aplica la regla literal (id no nulo, sin duplicados, gana la `fecha_alta` más reciente). Los rechazados no se borran: van a `silver/usuarios_cuarentena` con `motivo` (`ID_NULO` / `DUPLICADO`). Hay 5.231 usuarios de 2016 en cuarentena porque su id coincide con un usuario de 2019. | **Son personas distintas**: en febrero de 2019 el sistema reinició la numeración de usuarios (el id 42 se dio de alta el 2019-02-16). Entre los 5.231 pares, el género coincide solo en el 39 % y la diferencia de edad no se parece a los 3 años esperados (mediana 1, desvío 16). Se mantiene la regla del enunciado y se documenta. No afecta los joins: los viajes de 2016 no traen `id_usuario`. |
+| 15 | Silver de usuarios: una `fecha_alta` que no se pueda interpretar no es motivo de rechazo (queda `NaT`). | El enunciado no lo pide como regla. En los datos actuales no hay ningún caso. |
+| 16 | Los viajes con `duracion_seg = 0` (34.239, casi todos de 2024) se consideran válidos. | No violan ninguna regla del enunciado (fin igual a inicio no es fin anterior a inicio). Probablemente sean retiros cancelados; se dejan para que el análisis decida. |
+| 17 | Silver se guarda como `data/silver/<tabla>/data.parquet`, un archivo por tabla con todos los años juntos; se escribe a un temporal y se reemplaza. | Mismo criterio de idempotencia que bronze. No se particiona por año para no alterar el tipo de `anio_fuente` al leer. |

@@ -3,7 +3,7 @@
 import logging
 import time
 
-from src import bronze
+from src import bronze, silver
 
 
 def main() -> None:
@@ -11,7 +11,7 @@ def main() -> None:
     log = logging.getLogger("pipeline")
 
     inicio = time.perf_counter()
-    for nombre, paso in [("bronze", bronze.ejecutar)]:
+    for nombre, paso in [("bronze", bronze.ejecutar), ("silver", silver.ejecutar)]:
         t = time.perf_counter()
         log.info("=== %s ===", nombre.upper())
         paso()

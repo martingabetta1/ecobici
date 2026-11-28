@@ -49,7 +49,7 @@ Tabla completa en `DECISIONES.md`. Diferencias principales que condicionan silve
 4. Verificar: filas bronze == filas raw de la Tarea 1; columnas = originales + 3; correr dos veces → mismo conteo.
 5. Opcional: saltear la ingesta si el parquet existe y es más nuevo que el raw (acelera re-ejecuciones sin romper idempotencia).
 
-## Tarea 3 — Silver (`src/silver.py`)
+## Tarea 3 — Silver (`src/silver.py`) ✅
 1. `config.py`: `ESQUEMA_VIAJES`, `ESQUEMA_USUARIOS` (dict columna → dtype) y `MAPEO_VIAJES` / `MAPEO_USUARIOS` por año.
 2. Por año (leyendo de bronze solo las columnas del mapeo): `renombrar` → `limpiar_ids` → `convertir_tipos` (fechas con `format=` explícito y `errors="coerce"`, ids `Int64`, duración) → `normalizar_estaciones` → agregar `anio_fuente`.
 3. **Explorar antes de codificar** (paso de verificación): ¿los ids de estación son consistentes entre años? En 2024 el prefijo del nombre (`308`) no coincide con el id (`513`). Comparar id↔nombre entre años para decidir cómo construir `dim_estacion`; documentar en DECISIONES.

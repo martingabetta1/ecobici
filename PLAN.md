@@ -32,6 +32,7 @@ Tabla completa en `DECISIONES.md`. Diferencias principales que condicionan silve
 | Duración con separador de miles `2,814` | rec. 2019 | Quitar comas → Int64 |
 | Prefijo `NNN - ` en nombre de estación | rec. 2019/2024 | Quitar prefijo + trim + upper + colapsar espacios |
 | BOM en encabezado | rec./usu. 2024 | Ninguno: `pd.read_csv` lo descarta automáticamente (verificado) |
+| Texto `NA` como faltante (bronze lo conserva) | usu. 2019 `edad_usuario`, rec. 2019 `long_estacion_destino` | Tratar `"NA"` como nulo al convertir (`to_numeric(errors="coerce")` ya lo resuelve) |
 | `ID_usuario` en mayúscula | usu. 2019 | Mapeo de columnas por año |
 | Fecha `dd-mm-yy` + hora 12 h AM/PM | usu. 2016 | Concatenar fecha + hora y parsear con `%d-%m-%y %I:%M:%S %p` |
 | Géneros `M/F` vs `MALE/FEMALE/OTHER`, nulos | usuarios | Diccionario → `F/M/OTRO/DESCONOCIDO` |
@@ -41,7 +42,7 @@ Tabla completa en `DECISIONES.md`. Diferencias principales que condicionan silve
 | Viajes > 24 h (destino hasta 2020-05) | rec. 2019 | Cuarentena `DURACION_MAYOR_24H` |
 | 1 `id_recorrido` duplicado | rec. 2024 | Cuarentena `DUPLICADO` |
 
-## Tarea 2 — Bronze (`src/bronze.py`)
+## Tarea 2 — Bronze (`src/bronze.py`) ✅
 1. `ingestar_recorridos(anio)`: abrir el ZIP con `zipfile`, elegir el único `.csv`, leer con `dtype=str` **por chunks** (500k filas) y escribir con `pyarrow.parquet.ParquetWriter` a `data/bronze/recorridos/anio=<A>/data.parquet` (archivo temporal + rename atómico → idempotente y sin parquets a medio escribir).
 2. `ingestar_usuarios(anio)`: mismo esquema, archivo CSV directo.
 3. Metadatos: `_archivo_origen` (nombre del archivo raw), `_fecha_ingesta` (ISO, segundos), `_anio`.
